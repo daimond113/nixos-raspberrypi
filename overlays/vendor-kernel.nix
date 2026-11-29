@@ -25,6 +25,10 @@ let
     pkgs: version: models:
     let
       argsFor = (import ../pkgs/linux-rpi/kernels.nix { inherit pkgs; })."v${version}";
+      # linux-headers >= 7.3 use __u128 in arm64 UAPI headers, older
+      # kernel trees lack the matching typedef in tools/
+      # apply the same patch as nixos did https://github.com/NixOS/nixpkgs/pull/581990 (removed in https://github.com/NixOS/nixpkgs/pull/592284)
+      inherit (import ../pkgs/linux-rpi/linux-patches.nix { inherit pkgs; }) tools_128bit_types;
       linuxVersionForModel = rpiModel: {
         # in nixpkgs this is also in pkgs.linuxKernel.packages.<...>
         # see also https://github.com/NixOS/nixos-hardware/pull/927
@@ -43,12 +47,7 @@ let
                   bridge_stp_helper
                   request_key_helper
                 ]
-                # linux-headers >= 7.3 use __u128 in arm64 UAPI headers, older
-                # kernel trees lack the matching typedef in tools/
-                # apply the same patch as nixos does https://github.com/NixOS/nixpkgs/pull/581990
-                ++ pkgs.lib.optional (
-                  pkgs.kernelPatches ? tools_128bit_types && pkgs.lib.versionOlder argsFor.modDirVersion "7.3"
-                ) tools_128bit_types;
+                ++ pkgs.lib.optional (pkgs.lib.versionOlder argsFor.modDirVersion "7.3") tools_128bit_types;
               inherit rpiModel;
             }
             argsFor

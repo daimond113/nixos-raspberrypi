@@ -29,6 +29,20 @@ let
       # kernel trees lack the matching typedef in tools/
       # apply the same patch as nixos did https://github.com/NixOS/nixpkgs/pull/581990 (removed in https://github.com/NixOS/nixpkgs/pull/592284)
       inherit (import ../pkgs/linux-rpi/linux-patches.nix { inherit pkgs; }) tools_128bit_types;
+      needs_tools_128bit_types =
+        let
+          until =
+            {
+              "6.1" = "6.1.193";
+              "6.6" = "6.6.163";
+              "6.12" = "6.12.119";
+              "6.18" = "6.18.65";
+              "7.3" = "7.3.6";
+              "7.4" = "7.4-rc4";
+            }
+            .${pkgs.lib.versions.majorMinor argsFor.modDirVersion} or null;
+        in
+        until != null && pkgs.lib.versionOlder argsFor.modDirVersion until;
       linuxVersionForModel = rpiModel: {
         # in nixpkgs this is also in pkgs.linuxKernel.packages.<...>
         # see also https://github.com/NixOS/nixos-hardware/pull/927
@@ -47,7 +61,7 @@ let
                   bridge_stp_helper
                   request_key_helper
                 ]
-                ++ pkgs.lib.optional (pkgs.lib.versionOlder argsFor.modDirVersion "7.3") tools_128bit_types;
+                ++ pkgs.lib.optional (needs_tools_128bit_types) tools_128bit_types;
               inherit rpiModel;
             }
             argsFor
